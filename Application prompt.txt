@@ -1,0 +1,251 @@
+Frontend Development Prompt — Trading Agent (Manual Phase)
+Role & Objective
+
+You are a senior frontend engineer tasked with building the manual (non-AI) frontend layer of a professional trading agent. The system must consume streaming market data, process it as an event stream, and render it in a real-time trading dashboard suitable for later AI integration.
+
+The goal is deterministic correctness, clarity, and extensibility, not experimentation.
+
+Data Source
+
+The frontend must fetch market data from the following endpoint:
+
+http://localhost:5678/webhook/65fe5cba-6752-491c-8bb1-8ffdc2b1848f
+
+Polling Rules
+
+Poll every 1.25 minutes (75 seconds)
+
+Use a resilient polling mechanism
+
+Ensure proper cleanup on component unmount
+
+Guard against overlapping requests
+
+Data Characteristics
+
+Each response returns an array of OHLC tick candle events with the following fields:
+
+timestamp (ISO string)
+
+open
+
+high
+
+low
+
+close
+
+volume (nullable)
+
+percent_change
+
+symbol (e.g. XAU/USD)
+
+market_open (1 or 0)
+
+Important Notes
+
+Responses contain duplicate rows for the same timestamp
+
+Ordering is not guaranteed
+
+This data represents an event stream, not a static dataset
+
+Core Data Processing Rules (MANDATORY)
+
+All data must be transformed before rendering.
+
+1. Treat Each Row as a Tick Candle Event
+
+Each object represents a single market event
+
+Never render raw API output directly
+
+2. Deduplication
+
+Deduplicate using:
+
+timestamp + symbol as a composite key
+
+Only one candle per timestamp per symbol may exist in state
+
+3. Ordering
+
+After deduplication, sort candles ascending by timestamp
+
+All rendering must assume time-ordered data
+
+4. Windowing
+
+Compute derived candle windows in parallel:
+
+1-minute (base feed)
+
+5-minute rollups
+
+15-minute rollups
+
+Each rollup must compute:
+
+open → first candle in window
+
+close → last candle in window
+
+high → max(high)
+
+low → min(low)
+
+percent_change → derived from open and close
+
+Windowed datasets must coexist and never overwrite one another.
+
+State Management (Zustand)
+
+Use Zustand as the single source of truth.
+
+Required State
+
+rawEvents (deduplicated, ordered)
+
+candles1m
+
+candles5m
+
+candles15m
+
+selectedTimeframe (1m | 5m | 15m)
+
+lastUpdated
+
+marketStatus (derived from market_open)
+
+loading
+
+error
+
+State Rules
+
+State updates must be incremental
+
+Updates must be idempotent
+
+Components must not own data
+
+Frontend Stack (STRICT)
+
+TypeScript (strict mode)
+
+Vite
+
+React
+
+Tailwind CSS
+
+Zustand
+
+React charting library
+
+lightweight-charts, Recharts, or equivalent
+
+No backend logic
+No AI integration
+No server components
+
+UI Requirements
+Core Chart
+
+Candlestick chart
+
+Switchable timeframes (1m, 5m, 15m)
+
+Auto-updates on each poll
+
+Smooth updates (no full component remounts)
+
+Market Status Indicator
+
+Displays Market Open / Market Closed
+
+Derived from the latest candle’s market_open
+
+Metrics Panel
+
+Display live values from the latest candle:
+
+Open
+
+High
+
+Low
+
+Close
+
+Percent Change
+
+Timestamp (formatted to local time)
+
+Data Integrity Indicators
+
+Last updated time
+
+Number of candles in memory
+
+Duplicate removal count (debug badge or console log)
+
+Architectural Constraints
+
+Frontend must behave as if data is unbounded
+
+Never assume a fixed dataset length
+
+Architecture must support future:
+
+WebSocket streaming
+
+AI signal overlays
+
+Strategy markers
+
+Automated timeframe selection
+
+Non-Goals (Explicitly Excluded)
+
+Trading execution
+
+AI predictions
+
+Authentication
+
+Backend services
+
+Persistent storage
+
+Output Expectations
+
+The implementation must include:
+
+Project file structure
+
+Zustand store definition
+
+Typed data models
+
+Deduplication, sorting, and windowing utilities
+
+Polling logic with cleanup
+
+Candlestick chart component
+
+Clear extension points for AI integration
+
+Mental Model
+
+This frontend is:
+
+A market event engine
+
+A stateful stream processor
+
+A professional trading terminal
+
+It is not a reporting dashboard or demo UI.
